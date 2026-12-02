@@ -1,4 +1,4 @@
-package org.huaixu.rpc.codec.serializer;
+package org.huaixu.rpc.serializer;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -6,8 +6,6 @@ import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.huaixu.rpc.protocol.RpcRequest;
 import org.huaixu.rpc.protocol.RpcResponse;
-import org.huaixu.rpc.serializer.JsonSerializer;
-import org.huaixu.rpc.serializer.Serializer;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
