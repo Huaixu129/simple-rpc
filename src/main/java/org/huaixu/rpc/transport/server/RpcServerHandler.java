@@ -24,7 +24,7 @@ public class RpcServerHandler extends SimpleChannelInboundHandler<RpcMessage> {
     protected void channelRead0(ChannelHandlerContext ctx, RpcMessage msg) throws Exception {
         MessageType type = MessageType.fromCode(msg.getMessageType());
         if (type == MessageType.PING) {
-            log.debug("Received REQUEST, requestId={}", msg.getRequestId());
+            log.debug("Received PING, requestId={}", msg.getRequestId());
             ctx.writeAndFlush(RpcMessage.pong(msg.getRequestId()));
             return;
         }

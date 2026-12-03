@@ -1,5 +1,6 @@
 package org.huaixu.rpc.transport.client;
 
+import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.SimpleChannelInboundHandler;
 import lombok.extern.slf4j.Slf4j;
@@ -8,6 +9,7 @@ import org.huaixu.rpc.protocol.RpcMessage;
 import org.huaixu.rpc.protocol.RpcResponse;
 
 @Slf4j
+@ChannelHandler.Sharable
 public class RpcClientHandler extends SimpleChannelInboundHandler<RpcMessage> {
 
     private final PendingRequests pendingRequests;
