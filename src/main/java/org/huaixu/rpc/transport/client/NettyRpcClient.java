@@ -5,6 +5,7 @@ import io.netty.channel.*;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
+import io.netty.handler.timeout.IdleStateHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.huaixu.rpc.codec.RpcFrameDecoder;
 import org.huaixu.rpc.codec.RpcMessageCodec;
@@ -19,13 +20,17 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Slf4j
 public class NettyRpcClient {
+    private static final int WRITER_IDLE_SECONDS = 5;
+
     private final String host;
     private final int port;
     private final AtomicLong idGenerator = new AtomicLong(0);
     private final PendingRequests pendingRequests = new PendingRequests();
 
     private EventLoopGroup group;
-    private Channel channel;
+    private Bootstrap bootstrap;
+    private volatile Channel channel;
+    private volatile boolean closed = false;
 
     public NettyRpcClient(String host, int port) {
         this.host = host;
@@ -37,7 +42,7 @@ public class NettyRpcClient {
         RpcMessageCodec codec = new RpcMessageCodec();
         RpcClientHandler clientHandler = new RpcClientHandler(pendingRequests);
 
-        Bootstrap bootstrap = new Bootstrap()
+        bootstrap = new Bootstrap()
                 .group(group)
                 .channel(NioSocketChannel.class)
                 .option(ChannelOption.TCP_NODELAY, true)
@@ -46,11 +51,27 @@ public class NettyRpcClient {
                     @Override
                     protected void initChannel(SocketChannel ch) {
                         ch.pipeline()
+                                // 5 秒没有写数据，触发 WRITER_IDLE 事件发送心跳 PING（有状态，每次必须 new）
+                                .addLast(new IdleStateHandler(0, WRITER_IDLE_SECONDS, 0))
                                 .addLast(new RpcFrameDecoder())
                                 .addLast(codec)
                                 .addLast(clientHandler);
                     }
                 });
+
+        doConnect();
+    }
+
+    /**
+     * 建立或重建连接（加锁防止多线程并发触发重复重连）
+     */
+    private synchronized void doConnect() {
+        if (closed) {
+            throw new IllegalStateException("Client has been closed");
+        }
+        if (channel != null && channel.isActive()) {
+            return;
+        }
         try {
             this.channel = bootstrap.connect(host, port).sync().channel();
             log.info("NettyRpcClient connected to {}:{}", host, port);
@@ -60,17 +81,26 @@ public class NettyRpcClient {
         }
     }
 
-    public RpcResponse sendRequest(RpcRequest request) {
+    /**
+     * 获取可用连接：如果连接意外断开，自动触发重连
+     */
+    private Channel getActiveChannel() {
         if (channel == null || !channel.isActive()) {
-            throw new IllegalStateException("Client is not connected");
+            log.warn("Channel inactive, reconnecting to {}:{}...", host, port);
+            doConnect();
         }
+        return channel;
+    }
+
+    public RpcResponse sendRequest(RpcRequest request) {
+        Channel activeChannel = getActiveChannel();
 
         long requestId = idGenerator.incrementAndGet();
         CompletableFuture<RpcResponse> future = new CompletableFuture<>();
         pendingRequests.put(requestId, future);
 
         RpcMessage message = RpcMessage.request(requestId, request);
-        channel.writeAndFlush(message).addListener((ChannelFutureListener) f -> {
+        activeChannel.writeAndFlush(message).addListener((ChannelFutureListener) f -> {
             if (!f.isSuccess()) {
                 pendingRequests.completeExceptionally(requestId, f.cause());
             }
@@ -88,6 +118,7 @@ public class NettyRpcClient {
     }
 
     public void close() {
+        closed = true;
         if (channel != null) {
             channel.close();
         }

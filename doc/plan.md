@@ -163,18 +163,18 @@ public class RpcMessageCodec extends MessageToMessageCodec<ByteBuf, RpcMessage> 
 ### 阶段 3：Netty 服务端与客户端传输层
 
 #### 3.1 服务端 (`transport/server/`)
-- [ ] `NettyRpcServer.java`：
+- [x] `NettyRpcServer.java`：
   - 使用 `ServerBootstrap`，配置 `bossGroup = new NioEventLoopGroup(1)` 和 `workerGroup = new NioEventLoopGroup()`。
   - Pipeline 顺序：`new RpcFrameDecoder()` → `RpcMessageCodec`（可共享）→ `RpcServerHandler`。
   - **注意**：`RpcFrameDecoder` 是有状态的，绝对不能复用实例，必须在 `initChannel` 中每次 `new`。
-- [ ] `RpcServerHandler.java`：
+- [x] `RpcServerHandler.java`：
   - 继承 `SimpleChannelInboundHandler<RpcMessage>`。
   - 收到 `REQUEST` 后，从 `ServiceProvider` 查找目标服务并反射调用，将结果包装为 `RpcResponse` 写回（**必须透传原请求的 `requestId`**）。
 
 #### 3.2 客户端 (`transport/client/`)
-- [ ] `PendingRequests.java`：使用 `ConcurrentHashMap<Long, CompletableFuture<RpcResponse>>` 关联请求与异步响应。
-- [ ] `RpcClientHandler.java`：继承 `SimpleChannelInboundHandler<RpcMessage>`，收到 `RESPONSE` 后调用 `pendingRequests.complete(requestId, response)` 唤醒等待线程。
-- [ ] `NettyRpcClient.java`：使用 `Bootstrap` 建立并复用长连接，提供 `sendRequest(RpcRequest)` 方法。
+- [x] `PendingRequests.java`：使用 `ConcurrentHashMap<Long, CompletableFuture<RpcResponse>>` 关联请求与异步响应。
+- [x] `RpcClientHandler.java`：继承 `SimpleChannelInboundHandler<RpcMessage>`，收到 `RESPONSE` 后调用 `pendingRequests.complete(requestId, response)` 唤醒等待线程。
+- [x] `NettyRpcClient.java`：使用 `Bootstrap` 建立并复用长连接，提供 `sendRequest(RpcRequest)` 方法。
 
 #### 3.3 核心代码演示（异步请求-响应关联）
 
@@ -227,11 +227,11 @@ try {
 ### 阶段 4：本地服务注册与客户端动态代理
 
 #### 4.1 待实现清单
-- [ ] `provider/ServiceProvider.java`：内部用 `ConcurrentHashMap<String, Object>` 保存 `接口全限定名 -> 服务实例`。
-- [ ] `proxy/RpcClientProxy.java`：基于 JDK `Proxy.newProxyInstance` 拦截方法调用，透明转发给 `NettyRpcClient`。
-- [ ] `example/api/HelloService.java`：定义测试接口 `String sayHello(String name);`。
-- [ ] `example/server/HelloServiceImpl.java` & `ServerMain.java`：注册服务并启动 Netty 服务端。
-- [ ] `example/client/ClientMain.java`：获取动态代理对象，发起单线程和多线程并发 RPC 调用。
+- [x] `provider/ServiceProvider.java`：内部用 `ConcurrentHashMap<String, Object>` 保存 `接口全限定名 -> 服务实例`。
+- [x] `proxy/RpcClientProxy.java`：基于 JDK `Proxy.newProxyInstance` 拦截方法调用，透明转发给 `NettyRpcClient`。
+- [x] `example/api/HelloService.java`：定义测试接口 `String sayHello(String name);`。
+- [x] `example/server/HelloServiceImpl.java` & `ServerMain.java`：注册服务并启动 Netty 服务端。
+- [x] `example/client/ClientMain.java`：获取动态代理对象，发起单线程和多线程并发 RPC 调用。
 
 #### 4.2 代码演示
 
@@ -268,11 +268,11 @@ public <T> T getProxy(Class<T> interfaceClass) {
 
 跑通前 4 阶段后，按顺序补齐以下 3 项实战能力：
 
-- [ ] **心跳保活 (`IdleStateHandler`)**：
-  - 客户端 Pipeline 头部加入 `new IdleStateHandler(0, 5, 0)`，触发 `WRITER_IDLE` 时自动发送 `PING`。
+- [x] **心跳保活 (`IdleStateHandler`)**：
+    客户端 Pipeline 头部加入 `new IdleStateHandler(0, 5, 0)`，触发 `WRITER_IDLE` 时自动发送 `PING`。
   - 服务端 Pipeline 头部加入 `new IdleStateHandler(15, 0, 0)`，收到 `PING` 回复 `PONG`；触发 `READER_IDLE` 时主动 `ctx.close()` 清理僵尸连接。
-- [ ] **业务线程池隔离**：
+- [x] **业务线程池隔离**：
   - 在 `RpcServerHandler` 中不要直接在 Netty Worker EventLoop 线程执行反射调用，将耗时业务逻辑提交到独立的 `ExecutorService`，执行完毕后再调用 `ctx.writeAndFlush()`。
-- [ ] **优雅停机与断线重连**：
+- [x] **优雅停机与断线重连**：
   - 注册 JVM ShutdownHook，调用 `shutdownGracefully()` 释放 EventLoopGroup 资源。
   - 客户端发送前检查 `channel.isActive()`，断线时尝试重连。
