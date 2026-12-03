@@ -92,9 +92,9 @@ TCP 是面向字节流的协议，没有“消息边界”概念。为了解决�
 - `initialBytesToStrip = 0`（保留完整协议头交给下一个解码器校验魔数）
 
 #### 2.2 待实现清单
-- [ ] `codec/RpcFrameDecoder.java`：继承 `LengthFieldBasedFrameDecoder`。
-- [ ] `codec/RpcMessageCodec.java`：继承 `MessageToMessageCodec<ByteBuf, RpcMessage>` 实现编解码。
-- [ ] `src/test/java/org/huaixu/rpc/codec/RpcMessageCodecTest.java`：使用 `EmbeddedChannel` 模拟**正常包、半包（拆包）、粘包**并验证解码结果。
+- [x] `codec/RpcFrameDecoder.java`：继承 `LengthFieldBasedFrameDecoder`。
+- [x] `codec/RpcMessageCodec.java`：继承 `MessageToMessageCodec<ByteBuf, RpcMessage>` 实现编解码。
+- [x] `src/test/java/org/huaixu/rpc/codec/RpcMessageCodecTest.java`：使用 `EmbeddedChannel` 模拟**正常包、半包（拆包）、粘包**并验证解码结果。
 
 #### 2.3 代码演示
 
